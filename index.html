@@ -308,7 +308,7 @@ footer span{color:var(--accent2);}
     <div class="contact-wrap">
       <div class="contact-card">
         <p class="contact-intro">Have a question, collab idea, bug report, or just want to say hi? Send us a message — we read everything.</p>
-        <a class="email-link" href="mailto:gooutsidegames1@gmail.com">✉ gooutsidegames1@gmail.com</a>
+        <a class="email-link" href="/cdn-cgi/l/email-protection#05626a6a7071766c6160626468607634456268646c692b666a68">✉ <span class="__cf_email__" data-cfemail="690e06061c1d1a000d0c0e08040c1a58290e04080005470a0604">[email&#160;protected]</span></a>
         <div class="form-group">
           <label class="form-label">Your Name</label>
           <input class="form-input" id="cName" placeholder="Your name">
@@ -358,9 +358,19 @@ footer span{color:var(--accent2);}
         <input class="form-input" id="mEmoji" placeholder="🎮  🌌  🔥  ⚔️  🧩">
       </div>
       <div class="form-group">
-        <label class="form-label">Paste a download link *</label>
-        <input class="form-input" id="mLink" placeholder="https://...">
-        <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;">Tip: Upload your file to Google Drive, itch.io, or Dropbox and paste the link here.</div>
+        <label class="form-label">Game File (.exe or .zip)</label>
+        <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+          <div style="flex:1;min-width:180px;">
+            <button class="pick-file-btn" onclick="document.getElementById('hiddenFile').click()" style="width:100%;text-align:center;">📁 Choose File</button>
+            <input type="file" id="hiddenFile" accept=".exe,.zip" onchange="onFileChosen(this)" style="display:none;">
+            <div class="file-chosen" id="fileLabel">No file chosen</div>
+          </div>
+          <div style="display:flex;align-items:center;padding-top:8px;color:var(--muted);font-size:0.8rem;font-weight:700;">OR</div>
+          <div style="flex:2;min-width:180px;">
+            <input class="form-input" id="mLink" placeholder="Paste download link (Google Drive, itch.io...)">
+          </div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:6px;">⚠ Uploaded files are saved as base64 — best for files under 2MB. For larger files, use a download link.</div>
       </div>
     </div>
 
@@ -433,11 +443,13 @@ footer span{color:var(--accent2);}
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
-<script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
 // ========== CONFIG ==========
 const ADMIN_PW = 'outsidegames2026';
 let isAdmin = false;
 let currentModal = '';
+let chosenFile = null;
+let chosenFileData = null;
 
 // ========== STATE (shared via persistent storage) ==========
 let vGames = [];
@@ -569,6 +581,9 @@ function logoutAdmin(){
 // ========== MODAL ==========
 function openModal(type){
   currentModal = type;
+  chosenFile = null;
+  chosenFileData = null;
+  document.getElementById('fileLabel').textContent = 'No file chosen';
   ['mTitle','mDesc','mTags','mEmoji','mLink','mUploader','sName','sLang','sDesc','sLink','pTitle','pDesc','pDate'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
   const modal = document.getElementById('mainModal');
   const title = document.getElementById('modalTitle');
@@ -601,6 +616,20 @@ function openModal(type){
 }
 function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
 
+function onFileChosen(input){
+  const file = input.files[0];
+  if(!file) return;
+  chosenFile = file;
+  const sizeMB = (file.size/1024/1024).toFixed(2);
+  document.getElementById('fileLabel').textContent = '📁 ' + file.name + ' (' + sizeMB + ' MB)';
+  if(file.size > 2*1024*1024){
+    document.getElementById('fileLabel').textContent += ' ⚠ Large file — consider a link instead';
+  }
+  const reader = new FileReader();
+  reader.onload = e => { chosenFileData = e.target.result; };
+  reader.readAsDataURL(file);
+}
+
 async function submitModal(){
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
@@ -609,16 +638,18 @@ async function submitModal(){
   try {
     if(currentModal==='verified'){
       const t=v('mTitle'); if(!t){ showToast('Enter a title','te'); btn.disabled=false; btn.textContent='Upload Game'; return; }
-      const link = v('mLink');
-      const ext = link ? 'LINK' : '';
-      vGames.push({id:Date.now(),title:t,desc:v('mDesc'),tags:v('mTags').split(',').map(x=>x.trim()).filter(Boolean),emoji:v('mEmoji')||'🎮',link,ext,date:today()});
+      const link = chosenFileData || v('mLink');
+      const ext = chosenFile ? chosenFile.name.split('.').pop().toUpperCase() : (v('mLink') ? 'LINK' : '');
+      const fileName = chosenFile ? chosenFile.name : null;
+      vGames.push({id:Date.now(),title:t,desc:v('mDesc'),tags:v('mTags').split(',').map(x=>x.trim()).filter(Boolean),emoji:v('mEmoji')||'🎮',link,ext,fileName,date:today()});
       await save(); renderVerified(); closeModal(); showToast('Game uploaded! ✅');
 
     } else if(currentModal==='community'){
       const t=v('mTitle'); if(!t){ showToast('Enter a title','te'); btn.disabled=false; btn.textContent='Submit Game'; return; }
-      const link = v('mLink');
-      const ext = link ? 'LINK' : '';
-      cGames.push({id:Date.now(),title:t,desc:v('mDesc'),tags:v('mTags').split(',').map(x=>x.trim()).filter(Boolean),emoji:v('mEmoji')||'🎮',uploader:v('mUploader')||'Anonymous',link,ext,date:today()});
+      const link = chosenFileData || v('mLink');
+      const ext = chosenFile ? chosenFile.name.split('.').pop().toUpperCase() : (v('mLink') ? 'LINK' : '');
+      const fileName = chosenFile ? chosenFile.name : null;
+      cGames.push({id:Date.now(),title:t,desc:v('mDesc'),tags:v('mTags').split(',').map(x=>x.trim()).filter(Boolean),emoji:v('mEmoji')||'🎮',uploader:v('mUploader')||'Anonymous',link,ext,fileName,date:today()});
       await save(); renderCommunity(); closeModal(); showToast('Game submitted! 🌐','tc');
 
     } else if(currentModal==='source'){
@@ -740,14 +771,4 @@ function v(id){ const e=document.getElementById(id); return e?e.value.trim():'';
 function today(){ return new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
 let toastTimer;
 function showToast(msg, cls=''){
-  const t=document.getElementById('toast');
-  t.textContent=msg; t.className='toast show'+(cls?' '+cls:'');
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.className='toast', 3000);
-}
-
-// ========== START ==========
-init();
-</script>
-</body>
-</html>
+  con
